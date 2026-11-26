@@ -285,12 +285,12 @@ def ejercicio1(x_train, y_train, x_test, y_test):
 
     defntest_model(x_train, y_train, x_test, y_test, epochs=100,
                    layers=[("Flaten",), ("Dense", 128), ("sigmoid", ), ("Dense", 64, ), ("sigmoid", ), ],
-                   fig_file_name="128+64_Sigm_EP100.pdf",repetitions=1)
+                   fig_file_name="128+64_Sigm_EP100.pdf",repetitions=3)
 
 
 def ejercicio2(x_train, y_train, x_test, y_test):
 
-    configs = [
+    '''configs = [
         {
             "layers": [("Flaten", ), ("Dense", 128), ("sigmoid", ), ("Dense", 128), ("sigmoid", )],
             "scaling": [0, 1],
@@ -354,8 +354,8 @@ def ejercicio2(x_train, y_train, x_test, y_test):
         },
     ]
     train_many_and_plot(x_train, y_train, x_test, y_test, configs, title="2x128 Sigmoid, variando BS",
-                              save_file_name="comp_2x128_Sigm_BS.pdf",repetitions=1)
-
+                              save_file_name="comp_2x128_Sigm_BS.pdf",repetitions=3)
+'''
     configs = [
         {
             "layers": [("Flaten", ), ("Dense", 128), ("sigmoid", ), ("Dense", 128), ("sigmoid", )],
@@ -409,7 +409,7 @@ def ejercicio2(x_train, y_train, x_test, y_test):
         },
     ]
     train_many_and_plot(x_train, y_train, x_test, y_test, configs, title="2x128 Sigmoid, variando LR",
-                              save_file_name="comp_2x128_Sigm_LR.pdf",repetitions=1)
+                              save_file_name="comp_2x128_Sigm_LR.pdf",repetitions=3)
 
 #Funcion para construir lauers
 def construir_capas(num_capas, activacion, neuronas=128):
@@ -435,7 +435,7 @@ def construir_capas_DO(num_capas, activacion,tasa_do, neuronas=128, usar_bn=Fals
         if usar_bn and (i+1 < num_capas):
             layers.append(("BN",))
         layers.append((activacion,))
-        layers.append(
+        layers.append(("DO",tasa_do))
     return layers 
 
 def ejercicio3(x_train, y_train, x_test, y_test):
@@ -468,52 +468,99 @@ def ejercicio3(x_train, y_train, x_test, y_test):
     
 
         train_many_and_plot(x_train, y_train, x_test, y_test, configs, title=f"{num_capas}x128 Diferntes activaciones",
-                                        save_file_name=f"comp_{num_capas}x128_Activaciones.pdf",repetitions=1)
+                                        save_file_name=f"comp_{num_capas}x128_Activaciones.pdf",repetitions=3)
 
 
 def ejercicio4(x_train, y_train, x_test, y_test):
-    activaciones_8 = [
-        ("sigmoid", "glorot_normal", [0, 1]),
-        ("tanh", "glorot_normal", [-1, 1]),
-        ("relu", "he_normal",     [-2, 2]),
-        ("gelu", "he_normal",     [-2, 2]),
+    # Definimos los experimentos por profundidad:
+    # 8 capas con las 4 activaciones; 2 capas solo con ReLU como control
+    experimentos = [
+        (8, [
+            ("sigmoid", "glorot_normal", [0, 1]),
+            ("tanh",    "glorot_normal", [-1, 1]),
+            ("relu",    "he_normal",     [-2, 2]),
+            ("gelu",    "he_normal",     [-2, 2]),
+        ]),
+        (2, [
+            ("relu",    "he_normal",     [-2, 2]),
+        ])
     ]
-    
-    
-    configs_8=[]
-    
-    for nombre, inicializador, escalado in activaciones_8:
-            configs_8.append({
-                "layers": construir_capas_BN(8,nombre),
-                "scaling": escalado,
-                "kernel_initializer" : inicializador,
-                "batch_size" : 512,
-                "learning_rate": 0.001,
-                "epochs" : 100,
-                "patience" : 10,
-                "label" : nombre,
-                "fig_file_name": f"8x128_{nombre}_BN.pdf",
-            }),
-                
-    train_many_and_plot(x_train, y_train, x_test, y_test, configs_8, title="8x128 Diferntes activaciones con BN",
-                                        save_file_name="comp_8x128_Activaciones_BN.pdf",repetitions=1)
-    configs_2 = [
-        {
-            "layers": construir_capas_BN(2, "relu"),
-            "scaling": [-2, 2],
-            "kernel_initializer": "he_normal",
-            "batch_size": 512,
-            "learning_rate": 0.001,
-            "epochs": 100,
-            "patience": 10,
-            "label": "relu_2x128+BN",
-            "fig_file_name": "2x128_relu_BN.pdf",
-        }
-    ]
-    train_many_and_plot(x_train, y_train, x_test, y_test, configs_2, title="2x128 ReLu con BN",
-                                        save_file_name="comp_2x128_Activaciones_BN.pdf",repetitions=1)
 
+    for num_capas,activaciones in experimentos:
+        configs = []
+        for nombre, inicializador, escalado in activaciones:
+            for usar_bn in [False, True]:
+                capas = construir_capas_BN(num_capas, nombre) if usar_bn else construir_capas(num_capas, nombre)
+                etiqueta = f"{nombre}+BN" if usar_bn else nombre
+                sufijo = "_BN" if usar_bn else ""
+
+                configs.append({
+                        "layers": capas,
+                        "scaling": escalado,
+                        "kernel_initializer": inicializador,
+                        "batch_size": 512,
+                        "learning_rate": 0.001,
+                        "epochs": 100,
+                        "patience": 10,
+                        "label": etiqueta,
+                        "fig_file_name": f"{num_capas}x128_{nombre}{sufijo}.pdf",
+                    })
+                
+        train_many_and_plot(
+            x_train, y_train, x_test, y_test, configs,
+            title=f"{num_capas}x128 Sin BN vs Con BN",
+            save_file_name=f"comp_{num_capas}x128_Activaciones_BN.pdf",
+            repetitions=3
+        )
     
+
+def ejercicio5(x_train, y_train, x_test, y_test):
+    experimentos=[
+        (2, "relu", "he_normal", [-2, 2]),
+        (8, "gelu", "he_normal", [-2, 2])]
+    tasa_do=[0.2, 0.3, 0.5]
+
+    for num_capas, nombre,inicializador, escalado in experimentos:
+        for usar_bn in [False, True]:
+            configs = []
+            capas_base=construir_capas_BN(num_capas, nombre) if usar_bn else construir_capas(num_capas,nombre)
+            etiqueta= "+BN" if usar_bn else ""
+            sufijo = "_BN" if usar_bn else ""
+
+            configs.append({
+                "layers": capas_base,
+                "scaling": escalado,
+                "kernel_initializer": inicializador,
+                "batch_size": 512,
+                "learning_rate": 0.001,
+                "epochs": 100,
+                "patience": 10,
+                "label": f"{nombre}{etiqueta} (sin DO)",
+                "fig_file_name": f"{num_capas}x128_{nombre}{sufijo}_DO0.pdf",
+            })
+
+            for tasa in tasa_do:
+                
+                configs.append({
+                    "layers": construir_capas_DO(num_capas, nombre, tasa, usar_bn=usar_bn),
+                    "scaling": escalado,
+                    "kernel_initializer": inicializador,
+                    "batch_size": 512,
+                    "learning_rate": 0.001,
+                    "epochs": 100,
+                    "patience": 10,
+                    "label": f"DO {tasa}",
+                    "fig_file_name": f"{num_capas}x128_{nombre}{sufijo}_DO{str(tasa).replace('.', '')}.pdf",
+                })
+                
+            train_many_and_plot(
+                x_train, y_train, x_test, y_test, configs,
+                title=f"{num_capas}x128 {nombre}{etiqueta} variando Dropout",
+                save_file_name=f"comp_{num_capas}x128_{nombre}{sufijo}_DO.pdf",
+                repetitions=3
+            )
+
+        
 if __name__ == "__main__":
 
     (x_train, y_train), (x_test, y_test) = load_cifar10()
@@ -525,5 +572,5 @@ if __name__ == "__main__":
     # y los modelos que prueba son ilustrativos de los que se pueden explorar
     #ejercicio2(x_train, y_train, x_test, y_test)
     #ejercicio3(x_train, y_train, x_test, y_test)
-    ejercicio4(x_train, y_train, x_test, y_test)
-
+    #ejercicio4(x_train, y_train, x_test, y_test)
+    ejercicio5(x_train, y_train, x_test, y_test)
