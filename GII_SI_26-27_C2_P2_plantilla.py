@@ -560,7 +560,27 @@ def ejercicio5(x_train, y_train, x_test, y_test):
                 repetitions=3
             )
 
-        
+def ejercicio6(x_train, y_train, x_test, y_test):
+
+    capas_cnn = [
+        ("Conv2D", 16), ("relu",), ("MaxPooling2D", 2),  
+        ("Conv2D", 32), ("relu",), ("MaxPooling2D", 2),   
+        ("Flaten",),                                      
+        ("Dense", 128), ("relu",),                       
+    ]
+
+    defntest_model(x_train, y_train, x_test, y_test,
+                   layers=capas_cnn,
+                   scaling=[-2, 2],
+                   kernel_initializer="he_normal",
+                   batch_size=512,
+                   learning_rate=0.001,
+                   epochs=100,
+                   #patience=10,
+                   repetitions=1,
+                   label="CNN 16-32 MaxPool",
+                   fig_file_name="CNN_16-32_MaxPool.pdf")
+    
 if __name__ == "__main__":
 
     (x_train, y_train), (x_test, y_test) = load_cifar10()
@@ -573,4 +593,5 @@ if __name__ == "__main__":
     #ejercicio2(x_train, y_train, x_test, y_test)
     #ejercicio3(x_train, y_train, x_test, y_test)
     #ejercicio4(x_train, y_train, x_test, y_test)
-    ejercicio5(x_train, y_train, x_test, y_test)
+    #ejercicio5(x_train, y_train, x_test, y_test)
+    ejercicio6(x_train, y_train, x_test, y_test)
