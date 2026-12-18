@@ -113,6 +113,8 @@ def plot_grouped_bars(results, errors, xlabels, title, y1log=False, y2log=False,
 # FUNCIONES GENERALES PARA ENTRENAR MLPs Y MOSTRAR LOS RESULTADOS
 #
 
+#Funcion Matriz de confusion 
+
 def load_cifar10():
 
     # Cargar los datos, divididos entre entrenamiento y test
@@ -134,7 +136,8 @@ def defntest_model(x_train, y_train, x_test, y_test, batch_size=128, verbose=Tru
                    layers=[("Flaten",), ("Dense", 128), ("sigmoid", ), ("Dense", 64, ), ("sigmoid", ), ],
                    scaling=[0, 1], kernel_initializer="glorot_uniform",
                    epochs=50, learning_rate=0.001, patience=0, repetitions=1,
-                   model_file_name=None, fig_file_name=None, show_fig=False, label=None):
+                   model_file_name=None, fig_file_name=None, show_fig=False, label=None,
+                   confusion_matrix_file_name=None):
     '''
     El parámetro layers es una lista con una tupla para cada capa
     Realiza [repetitions] entrenamientos independientes (modelos creados de cero)
@@ -175,7 +178,9 @@ def defntest_model(x_train, y_train, x_test, y_test, batch_size=128, verbose=Tru
             elif layer[0] in activaciones:
                 model.add(Activation(layer[0]))
             elif layer[0] == "Conv2D":
-                model.add(Conv2D(layer[1], kernel_size=(3, 3)))
+                #Añadimos directivas para poder elegir el padding
+                pad = layer[2] if len(layer) > 2 else "valid"
+                model.add(Conv2D(layer[1], kernel_size=(3, 3), padding=pad))
             elif layer[0] == "MaxPooling2D":
                 model.add(MaxPooling2D(pool_size=layer[1]))
             else:
@@ -225,8 +230,10 @@ def defntest_model(x_train, y_train, x_test, y_test, batch_size=128, verbose=Tru
     # Promediar historias
     historia_promedio = np.mean(np.stack(arrays_padded), axis=0)
     
-    plot_history(historia_promedio, label, show=show_fig, save_file_name=fig_file_name)
 
+    plot_history(historia_promedio, label, show=show_fig, save_file_name=fig_file_name)
+    
+    
     if model_file_name:
         model.save(model_file_name)
     
@@ -568,16 +575,76 @@ def ejercicio6(x_train, y_train, x_test, y_test):
         ("Flaten",),
         ("Dense", 128), ("relu",),
     ]
-
-    # PRUEBA 1 (Exploratoria): epochs=100, patience comentado, repetitions=1
-    # PRUEBA 2 (Definitiva):   epochs=40,  patience=5,          repetitions=3
     defntest_model(x_train, y_train, x_test, y_test,
                    layers=capas_cnn,
                    epochs=100,
-                   # patience=5,
+                   patience=5,
                    repetitions=1,
                    label="CNN 16-32 MaxPool",
                    fig_file_name="CNN_16-32_MaxPool.pdf")
+    
+
+def ejercicio_final(x_train, y_train, x_test, y_test):
+    configuraciones={
+        #Configuracion base (Como el ejercicio 6)
+        "Base":[("Conv2D", 16), ("relu",), ("MaxPooling2D", 2),
+                ("Conv2D", 32), ("relu",), ("MaxPooling2D", 2),
+                ("Flaten",),
+                ("Dense", 128), ("relu",)],
+        #Configuracion Base extra (ejercicio 6 con Padding)
+        "Base_Extra":[("Conv2D", 16,"same"), ("relu",), ("MaxPooling2D", 2),
+                      ("Conv2D", 32, "same"), ("relu",), ("MaxPooling2D", 2),
+                      ("Flaten",),
+                      ("Dense", 128), ("relu",)],
+        ## Configuracion C1 (capacidad y profundidad: 3 bloques, padding="same")
+        "C1":[("Conv2D", 16, "same"), ("relu",), ("MaxPooling2D", 2),
+              ("Conv2D", 32, "same"), ("relu",), ("MaxPooling2D", 2),
+              ("Conv2D", 128, "same"), ("relu",), ("MaxPooling2D", 2),
+              ("Flaten",),
+              ("Dense", 128), ("relu",)],
+        # Configuracion C2 (C1 + Batch Normalization antes de cada ReLU)     
+        "C2": [
+            ("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Flaten",),
+            ("Dense", 128), ("relu",),
+        ],
+    }
+
+    modelos_ejecutar =[
+        #"Base",
+        #"Base_Extra",
+        "C1",
+        "C2"
+    ]
+
+    configs = []
+    for nombre in modelos_ejecutar:
+        configs.append({
+            "layers": configuraciones[nombre],
+            "scaling": [0, 1],
+            "kernel_initializer": "glorot_uniform",
+            "batch_size": 128,
+            "learning_rate": 0.001,
+            "epochs": 100,
+            "patience": 10,
+            "label": nombre,
+            "fig_file_name": f"4_2_{nombre}.pdf",
+        })
+
+    train_many_and_plot(
+        x_train, y_train, x_test, y_test,
+        configs,
+        repetitions=3,
+        title="4.2 Comparativa CNN",
+        save_file_name=f"comp_4_2_{nombre}.pdf",
+    )
+
+
+    
+
+
 if __name__ == "__main__":
 
     (x_train, y_train), (x_test, y_test) = load_cifar10()
@@ -591,4 +658,5 @@ if __name__ == "__main__":
     #ejercicio3(x_train, y_train, x_test, y_test)
     #ejercicio4(x_train, y_train, x_test, y_test)
     #ejercicio5(x_train, y_train, x_test, y_test)
-    ejercicio6(x_train, y_train, x_test, y_test)
+    #ejercicio6(x_train, y_train, x_test, y_test)
+    ejercicio_final(x_train, y_train, x_test, y_test)
