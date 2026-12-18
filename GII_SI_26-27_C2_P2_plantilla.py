@@ -11,6 +11,7 @@ from keras.datasets import cifar10
 from keras.layers import Input, Flatten, Rescaling, Dense, Activation, Conv2D, MaxPooling2D, Dropout, BatchNormalization
 from keras.optimizers import Adam
 from keras.callbacks import EarlyStopping
+from keras.layers import RandomFlip, RandomTranslation, RandomRotation
 
 #
 # FUNCIONES PARA HACER LAS GRÁFICAS
@@ -183,6 +184,13 @@ def defntest_model(x_train, y_train, x_test, y_test, batch_size=128, verbose=Tru
                 model.add(Conv2D(layer[1], kernel_size=(3, 3), padding=pad))
             elif layer[0] == "MaxPooling2D":
                 model.add(MaxPooling2D(pool_size=layer[1]))
+            #Capas para el DataAugmenaation    
+            elif layer[0] == "Flip":
+                model.add(RandomFlip("horizontal"))
+            elif layer[0] == "Translation":
+                model.add(RandomTranslation(0.1, 0.1))
+            elif layer[0] == "Rotation":
+                model.add(RandomRotation(0.02))
             else:
                 print("Parámetro desconocido en configuraciones: "+str(layer[0]))
         # Cerrar siempre con la capa de salida softmax
@@ -603,20 +611,51 @@ def ejercicio_final(x_train, y_train, x_test, y_test):
               ("Flaten",),
               ("Dense", 128), ("relu",)],
         # Configuracion C2 (C1 + Batch Normalization antes de cada ReLU)     
-        "C2": [
+        "C2(BN)": [
             ("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
             ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
             ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
             ("Flaten",),
             ("Dense", 128), ("relu",),
         ],
-    }
+        # Configuracion C3A Y C3B (C2 + Dropout suave (0.3) y agresivo (0.5))
+        "C3a (DO 0.3)": [("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Flaten",),
+            ("Dense", 128), ("relu",), ("DO", 0.3)
+        ],
+        "C3b (DO 0.5)": [("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Flaten",),
+            ("Dense", 128), ("relu",), ("DO", 0.5)
+        ],
+        # Configuracion C4 (C2 + Data Augmentation suave, sin Dropout)
+        "C4": [
+            ("Flip",), ("Translation",), ("Rotation",),
+            ("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Flaten",),
+            ("Dense", 128), ("relu",),
+        ],
+        "C5": [("Flip",), ("Translation",), ("Rotation",),
+            ("Conv2D", 32, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 64, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Conv2D", 128, "same"), ("BN",), ("relu",), ("MaxPooling2D", 2),
+            ("Flaten",),
+            ("Dense", 128), ("relu",),("DO", "0.5 o 0.3")]
+       }
 
     modelos_ejecutar =[
         #"Base",
         #"Base_Extra",
-        "C1",
-        "C2"
+        #"C1",
+        #"C2",
+        "C3a",
+        "C3b",
+        "C4",
     ]
 
     configs = []
@@ -638,7 +677,7 @@ def ejercicio_final(x_train, y_train, x_test, y_test):
         configs,
         repetitions=3,
         title="4.2 Comparativa CNN",
-        save_file_name=f"comp_4_2_{nombre}.pdf",
+        save_file_name=f"comp_4_2_{nombre[1]}_{nombre[2]}_{nombre[3]}.pdf",
     )
 
 
